@@ -17,11 +17,29 @@ PDF_CACHE_DIR.mkdir(exist_ok=True)
 
 DB_PATH = DATA_DIR / "notices.db"
 
+def _setting(key: str, default: str = "") -> str:
+    """读配置：优先环境变量，其次 Streamlit Secrets（云端部署时用）。
+
+    ⚠️ Streamlit Cloud 的 Secrets **不会**自动注入 os.environ，
+    所以只写 os.getenv 的话，网页上配的开关一律不生效。
+    """
+    val = os.getenv(key, "").strip()
+    if val:
+        return val
+    try:
+        import streamlit as st
+
+        got = st.secrets.get(key, "")
+        return str(got).strip() if got != "" else default
+    except Exception:  # 非 Streamlit 环境，或未配置 secrets
+        return default
+
+
 # 是否允许在网页上实时调用 LLM 分析「尚未分析过」的公告。
 # 默认开启但带配额：按需抓正文 + 分析一条，成本约 0.02 元，
 # 配额限制是为了防止陌生人连续刷、把 API 额度耗光。
-ALLOW_LIVE_ANALYSIS = os.getenv("ALLOW_LIVE", "1") == "1"
-LIVE_QUOTA = int(os.getenv("LIVE_QUOTA", "3"))
+ALLOW_LIVE_ANALYSIS = _setting("ALLOW_LIVE", "1") == "1"
+LIVE_QUOTA = int(_setting("LIVE_QUOTA", "3") or 3)
 
 # --------------------------------------------------------------------------
 # 数据源：巨潮资讯网（深交所指定的法定信息披露平台）
